@@ -22,6 +22,14 @@ days (13 weeks × 7):
 - **Rest or Dynamix** days: “Done” means you rested *or* did the optional workout;
   skips on rest days never carry.
 
+## Dates & timezone
+
+Day keys (`YYYY-MM-DD`) are always the **device's local calendar date** — for this
+setup, `America/Toronto`. The day rolls over at local midnight, never at UTC
+midnight, so a late-evening workout still counts as that day. Sync timestamps are
+UTC instants used only for last-write-wins merging, so they are
+timezone-independent.
+
 ## Setup
 
 Requires **Node 22+**.

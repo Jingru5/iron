@@ -71,7 +71,7 @@ try {
     }
   }
   await page.getByText('✓ COMPLETE', { exact: false }).first().waitFor({ state: 'visible', timeout: 15000 });
-  const today = await page.evaluate(() => new Date().toISOString().slice(0, 10));
+  const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'));
   await waitFor(async () => (await cloudEvents()).some((e) => e.date === today && e.status === 'done'), 20000, 'cloud row');
   ok(`Done synced to Supabase (${today} = done)`);
 
