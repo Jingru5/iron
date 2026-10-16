@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
+import { LayoutChangeEvent, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { fmtShort } from '@/lib/date';
 import { C, F } from '@/lib/theme';
@@ -14,7 +14,8 @@ const PX = 16;
 const PY = 22;
 
 export function WeightChart({ data }: { data: WeightPoint[] }) {
-  const [w, setW] = useState(0);
+  const [measured, setMeasured] = useState(0);
+  const { width: winW } = useWindowDimensions();
 
   if (data.length < 2) {
     return (
@@ -23,6 +24,12 @@ export function WeightChart({ data }: { data: WeightPoint[] }) {
       </View>
     );
   }
+
+  // Draw at the measured width when we have one. Fall back to a window-derived
+  // estimate (screen padding 20×2 + card padding 18×2 ≈ 76) because some load
+  // paths — deep links, iOS PWA session restores — never deliver an onLayout
+  // measurement, and the chart must not depend on it.
+  const w = measured > 0 ? measured : Math.max(0, winW - 76);
 
   const values = data.map((d) => d.kg);
   let min = Math.min(...values);
@@ -47,7 +54,7 @@ export function WeightChart({ data }: { data: WeightPoint[] }) {
   const showDots = pts.length <= 45;
 
   return (
-    <View onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
+    <View onLayout={(e: LayoutChangeEvent) => setMeasured(e.nativeEvent.layout.width)}>
       {w > 0 ? (
         <>
           <Text style={[styles.axisLabel, { top: 2 }]}>{max.toFixed(1)}</Text>

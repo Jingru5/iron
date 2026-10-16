@@ -50,7 +50,7 @@ page.on('console', (m) => {
 try {
   await page.goto(URL, { waitUntil: 'domcontentloaded' });
   await page.getByText('IRON', { exact: true }).first().waitFor({ state: 'visible', timeout: 60000 });
-  await page.getByText('Total Synergistics', { exact: true }).first().waitFor({ state: 'visible', timeout: 60000 });
+  await page.getByText(/DAY \d+ \/ 91/).first().waitFor({ state: 'visible', timeout: 60000 });
   ok('live site loads');
 
   // 1. sync reaches SYNCED
@@ -61,31 +61,60 @@ try {
   );
   ok('sync connected (SYNCED)');
 
-  // 2. mark Done → cloud row
-  const doneBtns = page.getByText('Done', { exact: true });
-  const n = await doneBtns.count();
-  for (let i = 0; i < n; i++) {
-    if (await doneBtns.nth(i).isVisible()) {
-      await doneBtns.nth(i).click();
-      break;
-    }
-  }
-  await page.getByText('✓ COMPLETE', { exact: false }).first().waitFor({ state: 'visible', timeout: 15000 });
+  // 2+3. write round-trip: Done → cloud row → Undo → gone. If today is already
+  //      logged, verify the existing cloud row read-only instead of touching data.
   const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'));
-  await waitFor(async () => (await cloudEvents()).some((e) => e.date === today && e.status === 'done'), 20000, 'cloud row');
-  ok(`Done synced to Supabase (${today} = done)`);
-
-  // 3. undo → cloud row removed
-  const undos = page.getByText('Undo', { exact: true });
-  const un = await undos.count();
-  for (let i = 0; i < un; i++) {
-    if (await undos.nth(i).isVisible()) {
-      await undos.nth(i).click();
-      break;
+  const alreadyLogged = (await page.evaluate(() => document.body.innerText)).includes('✓ COMPLETE');
+  if (alreadyLogged) {
+    await waitFor(async () => (await cloudEvents()).some((e) => e.date === today), 20000, 'existing cloud row');
+    ok(`today already logged — verified cloud row (${today})`);
+  } else {
+    const doneBtns = page.getByText('Done', { exact: true });
+    const n = await doneBtns.count();
+    for (let i = 0; i < n; i++) {
+      if (await doneBtns.nth(i).isVisible()) {
+        await doneBtns.nth(i).click();
+        break;
+      }
     }
+    await page.getByText('✓ COMPLETE', { exact: false }).first().waitFor({ state: 'visible', timeout: 15000 });
+    await waitFor(async () => (await cloudEvents()).some((e) => e.date === today && e.status === 'done'), 20000, 'cloud row');
+    ok(`Done synced to Supabase (${today} = done)`);
+
+    const undos = page.getByText('Undo', { exact: true });
+    const un = await undos.count();
+    for (let i = 0; i < un; i++) {
+      if (await undos.nth(i).isVisible()) {
+        await undos.nth(i).click();
+        break;
+      }
+    }
+    await waitFor(async () => !(await cloudEvents()).some((e) => e.date === today), 20000, 'cloud cleanup');
+    ok('Undo deleted the cloud row (no test residue)');
   }
-  await waitFor(async () => !(await cloudEvents()).some((e) => e.date === today), 20000, 'cloud cleanup');
-  ok('Undo deleted the cloud row (no test residue)');
+
+  // 4. deep link straight to /weight: chart must render without tab clicks
+  //    (regression: onLayout never fires on direct loads in some environments).
+  const p2 = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await p2.goto(URL + '/weight', { waitUntil: 'domcontentloaded' });
+  await p2.getByText('LATEST', { exact: true }).first().waitFor({ state: 'visible', timeout: 60000 });
+  await waitFor(
+    async () =>
+      p2.evaluate(() => {
+        const big = [...document.querySelectorAll('svg')].some((s) => s.getBoundingClientRect().height > 100);
+        return big || document.body.innerText.includes('Log at least two weigh-ins');
+      }),
+    30000,
+    'weight chart'
+  );
+  const chart = await p2.evaluate(() => ({
+    big: [...document.querySelectorAll('svg')].some((s) => s.getBoundingClientRect().height > 100),
+    empty: document.body.innerText.includes('Log at least two weigh-ins'),
+  }));
+  await p2.close();
+  if (chart.empty) ok('weight chart: skipped (fewer than 2 weigh-ins)');
+  else if (chart.big) ok('weight chart renders on direct /weight load');
+  else throw new Error('weight chart missing on direct /weight load');
 
   console.log('\n=== LIVE CHECK PASS ===');
   results.forEach((r) => console.log(r));
