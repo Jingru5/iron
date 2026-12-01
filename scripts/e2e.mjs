@@ -131,7 +131,14 @@ try {
   await page.screenshot({ path: join(SHOTS, '8-settings-schedule.png') });
   step('settings + schedule browser render');
 
+  // ---- History shows the live run as IN PROGRESS
+  await clickVisible('History');
+  await expectText('IN PROGRESS');
+  await page.screenshot({ path: join(SHOTS, '9-history-current.png') });
+  step('history shows the current run as IN PROGRESS');
+
   // ---- Start new phase → archived into History
+  await clickVisible('Settings');
   await clickVisible('Start new phase');
   await clickVisible('Tap again to archive & reset');
   await expectText('Nothing to archive yet');
@@ -139,7 +146,9 @@ try {
   await clickVisible('History');
   await expectText('P90X3 Classic Schedule');
   await expectText('INCOMPLETE');
-  await page.screenshot({ path: join(SHOTS, '9-history.png') });
+  const histText = await page.evaluate(() => document.body.innerText);
+  if (/IN PROGRESS/.test(histText)) throw new Error('archived run still shows IN PROGRESS');
+  await page.screenshot({ path: join(SHOTS, '10-history.png') });
   step('history tab shows the archived phase');
 
   // ---- Service worker registered

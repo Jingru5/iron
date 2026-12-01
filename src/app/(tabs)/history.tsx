@@ -3,17 +3,24 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Card, SectionLabel } from '@/components/Card';
 import { fmt } from '@/lib/date';
-import { calendarDays } from '@/lib/phase';
+import { calendarDays, computePhaseStats, type PhaseStats } from '@/lib/phase';
 import { useStore } from '@/lib/store';
 import { C, F } from '@/lib/theme';
-import type { PhaseRecord } from '@/lib/types';
 
 const fmtDay = (k: string) => fmt(k, { month: 'short', day: 'numeric', year: 'numeric' });
 const fmtShortDate = (k: string) => fmt(k, { month: 'short', day: 'numeric' });
 const dayStr = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
 
+type PhaseStatus = 'complete' | 'incomplete' | 'current';
+
 export default function HistoryScreen() {
+  const events = useStore((s) => s.events);
+  const weights = useStore((s) => s.weights);
   const phases = useStore((s) => s.phases);
+
+  // The ongoing run is never stored — it's derived live from the event log
+  // and disappears once "Start new phase" archives it.
+  const current = useMemo(() => computePhaseStats({ events, weights }), [events, weights]);
 
   const list = useMemo(
     () =>
@@ -23,17 +30,26 @@ export default function HistoryScreen() {
     [phases]
   );
 
+  const archived = list.length;
+  const sub = current
+    ? `Current run in progress${archived ? ` · ${archived} archived phase${archived === 1 ? '' : 's'}` : ''}`
+    : archived
+      ? `${archived} archived phase${archived === 1 ? '' : 's'} · newest first`
+      : 'No archived phases yet';
+
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text style={styles.screenTitle}>HISTORY</Text>
-        <Text style={styles.sub}>
-          {list.length === 0
-            ? 'No archived phases yet'
-            : `${list.length} archived phase${list.length === 1 ? '' : 's'} · newest first`}
-        </Text>
+        <Text style={styles.sub}>{sub}</Text>
 
-        {list.length === 0 ? (
+        {current ? <PhaseCard phase={current} status="current" /> : null}
+
+        {list.map((p) => (
+          <PhaseCard key={p.id} phase={p} status={p.completed ? 'complete' : 'incomplete'} />
+        ))}
+
+        {archived === 0 ? (
           <Card>
             <SectionLabel color={C.cyan}>How it works</SectionLabel>
             <Text style={styles.empty}>
@@ -43,41 +59,51 @@ export default function HistoryScreen() {
               tab.
             </Text>
           </Card>
-        ) : (
-          list.map((p) => <PhaseCard key={p.id} phase={p} />)
-        )}
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function PhaseCard({ phase: p }: { phase: PhaseRecord }) {
-  const finished = p.completed && p.completedOn;
-  // Completed phases are measured to the completion date; open ones to the archive date.
+function PhaseCard({ phase: p, status }: { phase: PhaseStats; status: PhaseStatus }) {
+  const finished = status === 'complete' && p.completedOn;
+  // Completed phases are measured to the completion date; open ones to today.
   const days = calendarDays(p.startDate, finished ? (p.completedOn as string) : p.endDate);
   const delta =
     p.startWeight != null && p.endWeight != null ? p.endWeight - p.startWeight : null;
 
+  const label = status === 'complete' ? 'COMPLETE' : status === 'incomplete' ? 'INCOMPLETE' : 'IN PROGRESS';
+  const tone = status === 'complete' ? C.green : status === 'incomplete' ? C.pink : C.cyan;
+  const border = status === 'complete' ? C.greenSoft : status === 'incomplete' ? undefined : C.cyanSoft;
+  const pill =
+    status === 'complete' ? styles.pillDone : status === 'incomplete' ? styles.pillOpen : styles.pillCurrent;
+
+  const note = finished
+    ? `All ${p.planLength} workouts marked done on ${fmtDay(p.completedOn as string)}.`
+    : status === 'current'
+      ? p.completed
+        ? `All ${p.planLength} workouts done — start a new phase to archive this run.`
+        : `In progress — ${p.doneCount} of ${p.planLength} workouts marked done so far.`
+      : `${p.doneCount} of ${p.planLength} workouts marked done — not finished.`;
+
   return (
-    <Card border={p.completed ? C.greenSoft : undefined}>
+    <Card border={border}>
       <View style={styles.headRow}>
         <Text style={styles.planName} numberOfLines={2}>
           {p.planName}
         </Text>
-        <View style={[styles.pill, p.completed ? styles.pillDone : styles.pillOpen]}>
-          <Text style={[styles.pillText, { color: p.completed ? C.green : C.pink }]}>
-            {p.completed ? 'COMPLETE' : 'INCOMPLETE'}
-          </Text>
+        <View style={[styles.pill, pill]}>
+          <Text style={[styles.pillText, { color: tone }]}>{label}</Text>
         </View>
       </View>
       <Text style={styles.dates}>
-        {fmtShortDate(p.startDate)} – {fmtDay(p.endDate)}
+        {fmtShortDate(p.startDate)} – {status === 'current' ? 'today' : fmtDay(p.endDate)}
       </Text>
 
       <View style={styles.grid}>
-        <Stat label={p.completed ? 'Finished in' : 'Elapsed'} value={dayStr(days)} />
-        <Stat label="Longest streak" value={dayStr(p.longestStreak)} />
-        <Stat label="Workouts done" value={`${p.doneCount}/${p.planLength}`} />
+        <Stat label={status === 'complete' ? 'Finished in' : 'Elapsed'} value={dayStr(days)} />
+        <Stat label="Streak" value={dayStr(p.longestStreak)} />
+        <Stat label="Workouts" value={`${p.doneCount}/${p.planLength}`} />
       </View>
       <View style={styles.grid}>
         <Stat label="Start weight" value={p.startWeight != null ? `${p.startWeight.toFixed(1)} kg` : '—'} />
@@ -89,11 +115,7 @@ function PhaseCard({ phase: p }: { phase: PhaseRecord }) {
         />
       </View>
 
-      <Text style={styles.note}>
-        {finished
-          ? `All ${p.planLength} workouts marked done on ${fmtDay(p.completedOn as string)}.`
-          : `${p.doneCount} of ${p.planLength} workouts marked done — not finished.`}
-      </Text>
+      <Text style={styles.note}>{note}</Text>
     </Card>
   );
 }
@@ -138,6 +160,7 @@ const styles = StyleSheet.create({
   },
   pillDone: { borderColor: C.greenSoft, backgroundColor: C.greenFaint },
   pillOpen: { borderColor: C.pinkSoft, backgroundColor: C.pinkFaint },
+  pillCurrent: { borderColor: C.cyanSoft, backgroundColor: C.cyanFaint },
   pillText: { fontFamily: F.display, fontSize: 9.5, fontWeight: '700', letterSpacing: 1.2 },
   dates: { fontSize: 12.5, color: C.textDim, marginTop: 6 },
   grid: { flexDirection: 'row', gap: 10, marginTop: 14 },

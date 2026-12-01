@@ -117,6 +117,7 @@ await clickVisible('History');
 await page.waitForTimeout(1000);
 const histText = await page.evaluate(() => document.body.innerText);
 console.log('HISTORY phases:', (histText.match(/(\d+) archived phases?/) ?? ['?', '?'])[1]);
+console.log('HISTORY current run badge:', /IN PROGRESS/.test(histText));
 console.log('HISTORY completed badge:', /COMPLETE/.test(histText) && !/INCOMPLETE/.test(histText));
 await page.screenshot({ path: join(SHOTS, 'seed-4-history.png') });
 
