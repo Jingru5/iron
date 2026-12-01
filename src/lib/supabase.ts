@@ -8,6 +8,12 @@ export const supabaseConfigured = Boolean(url && key);
 
 export const supabase = supabaseConfigured
   ? createClient(url as string, key as string, {
-      auth: { persistSession: false, autoRefreshToken: false },
+      auth: {
+        // Keep the login session in local storage and refresh it automatically,
+        // so the password only has to be entered once per device.
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      },
     })
   : null;

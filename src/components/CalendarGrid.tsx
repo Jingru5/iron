@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { monthMatrix, today as todayKey } from '@/lib/date';
 import type { DerivedDay } from '@/lib/queue';
+import type { WeightRecord } from '@/lib/types';
 import { C, F, glow, radius } from '@/lib/theme';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -9,12 +10,14 @@ export function CalendarGrid({
   year,
   month,
   days,
+  weights,
   onSelect,
 }: {
   year: number;
   month: number;
   days: Map<string, DerivedDay>;
-  onSelect: (key: string, day: DerivedDay) => void;
+  weights: Record<string, WeightRecord>;
+  onSelect: (key: string, day: DerivedDay | undefined) => void;
 }) {
   const t = todayKey();
   const rows = monthMatrix(year, month);
@@ -34,20 +37,18 @@ export function CalendarGrid({
           {row.map((key, ci) => {
             if (!key) return <View key={`e${ci}`} style={styles.cell} />;
             const day = days.get(key);
+            const weight = weights[key];
+            const hasWeight = Boolean(weight && !weight.deleted && weight.kg > 0);
             const isToday = key === t;
             const style = cellStyle(day);
             return (
-              <Pressable
-                key={key}
-                style={styles.cell}
-                onPress={day ? () => onSelect(key, day) : undefined}
-                disabled={!day}
-              >
+              <Pressable key={key} style={styles.cell} onPress={() => onSelect(key, day)}>
                 <View
                   style={[styles.cellInner, style.box, isToday && styles.todayRing, style.box && glow(style.color, 8, 0.2)]}
                 >
                   <Text style={[styles.dayText, { color: style.color }]}>{Number(key.slice(-2))}</Text>
                 </View>
+                {hasWeight ? <View style={styles.weightDot} /> : null}
                 {isToday ? <View style={styles.todayDot} /> : null}
               </Pressable>
             );
@@ -108,6 +109,15 @@ const styles = StyleSheet.create({
   scheduled: { backgroundColor: 'transparent', borderColor: 'rgba(255,255,255,0.07)' },
   pre: { backgroundColor: 'transparent', borderColor: 'rgba(255,255,255,0.03)' },
   todayRing: { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)' },
+  weightDot: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: C.cyan,
+  },
   todayDot: {
     position: 'absolute',
     bottom: 0,

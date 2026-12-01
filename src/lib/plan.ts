@@ -111,6 +111,10 @@ export const PLAN_DAYS: PlanDay[] = (() => {
 
 export const PLAN_LENGTH = PLAN_DAYS.length; // 91
 
+/** Stored on every archived phase record so History can label past runs.
+ *  Future plans/schedules just supply their own name here. */
+export const PLAN_NAME = 'P90X3 Classic Schedule';
+
 /** Plan day for a 1-based day number, wrapped into the plan length. */
 export function planDay(n: number): PlanDay {
   const i = (((n - 1) % PLAN_LENGTH) + PLAN_LENGTH) % PLAN_LENGTH;

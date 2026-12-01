@@ -50,7 +50,8 @@ const steps = [];
 const step = (name) => steps.push(name);
 
 try {
-  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  // Cold Metro can take minutes to build the first web bundle.
+  await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 240000 });
   // First bundle build can take a while.
   await expectText('IRON', 240000);
   step('app shell loaded');
@@ -129,6 +130,17 @@ try {
   await expectText('Pilates X');
   await page.screenshot({ path: join(SHOTS, '8-settings-schedule.png') });
   step('settings + schedule browser render');
+
+  // ---- Start new phase → archived into History
+  await clickVisible('Start new phase');
+  await clickVisible('Tap again to archive & reset');
+  await expectText('Nothing to archive yet');
+  step('start new phase archives the run and clears the log');
+  await clickVisible('History');
+  await expectText('P90X3 Classic Schedule');
+  await expectText('INCOMPLETE');
+  await page.screenshot({ path: join(SHOTS, '9-history.png') });
+  step('history tab shows the archived phase');
 
   // ---- Service worker registered
   const swControlled = await page.evaluate(async () => {

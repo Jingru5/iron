@@ -11,6 +11,7 @@ import { C, F, radius } from '@/lib/theme';
 
 export default function CalendarScreen() {
   const events = useStore((s) => s.events);
+  const weights = useStore((s) => s.weights);
   const [ym, setYm] = useState(() => ({ y: new Date().getFullYear(), m: new Date().getMonth() }));
   const [selected, setSelected] = useState<{ date: string; day?: DerivedDay } | null>(null);
 
@@ -57,6 +58,7 @@ export default function CalendarScreen() {
             year={ym.y}
             month={ym.m}
             days={derivation.days}
+            weights={weights}
             onSelect={(k, d) => setSelected({ date: k, day: d })}
           />
 
@@ -64,6 +66,7 @@ export default function CalendarScreen() {
             <LegendDot color={C.green} label="Done" />
             <LegendDot color={C.pink} label="Skipped" />
             <LegendDot color={C.missed} label="Missed" />
+            <LegendDot color={C.cyan} label="Weigh-in" />
             <LegendDot color="rgba(255,255,255,0.3)" label="Upcoming" />
           </View>
 
@@ -73,11 +76,17 @@ export default function CalendarScreen() {
         </Card>
 
         <Text style={styles.hint}>
-          Tap any day to view it or fix its log — edits re-derive your workout queue.
+          Tap any day to view it, fix its workout log, or backfill a missed weigh-in. Workout
+          edits re-derive your queue.
         </Text>
       </ScrollView>
 
-      <DaySheet date={selected?.date ?? null} day={selected?.day} onClose={() => setSelected(null)} />
+      <DaySheet
+        key={selected?.date ?? 'closed'}
+        date={selected?.date ?? null}
+        day={selected?.day}
+        onClose={() => setSelected(null)}
+      />
     </SafeAreaView>
   );
 }

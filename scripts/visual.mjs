@@ -18,6 +18,31 @@ const key = (d) => {
 const now = Date.now();
 const events = {};
 const weights = {};
+const phases = {};
+
+// One archived phase so the History tab has something to render.
+{
+  const start = new Date();
+  start.setDate(start.getDate() - 120);
+  const done = new Date(start);
+  done.setDate(done.getDate() + 90);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 95);
+  phases['p-demo-seed'] = {
+    id: 'p-demo-seed',
+    planName: 'P90X3 Classic Schedule',
+    startDate: key(start),
+    endDate: key(end),
+    startWeight: 87.4,
+    endWeight: 84.2,
+    completed: true,
+    completedOn: key(done),
+    doneCount: 91,
+    planLength: 91,
+    longestStreak: 12,
+    updatedAt: now,
+  };
+}
 
 // Days 46..1 in the past; today (i=0) is left pending.
 for (let i = 46; i >= 1; i--) {
@@ -52,7 +77,7 @@ await page.addInitScript(
   ([payload]) => {
     window.localStorage.setItem('iron-store-v1', payload);
   },
-  [JSON.stringify({ state: { events, weights, outbox: {} }, version: 0 })]
+  [JSON.stringify({ state: { events, weights, phases, outbox: {} }, version: 0 })]
 );
 
 async function clickVisible(text) {
@@ -67,7 +92,7 @@ async function clickVisible(text) {
   throw new Error(`not found: ${text}`);
 }
 
-await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 240000 });
 await page.getByText('IRON', { exact: true }).first().waitFor({ state: 'visible', timeout: 120000 });
 await page.waitForTimeout(1200);
 
@@ -87,6 +112,13 @@ await page.waitForTimeout(1500);
 const wtText = await page.evaluate(() => document.body.innerText);
 console.log('WEIGHT history entries:', (wtText.match(/(\d+) entries/) ?? ['?', '?'])[1]);
 await page.screenshot({ path: join(SHOTS, 'seed-3-weight.png') });
+
+await clickVisible('History');
+await page.waitForTimeout(1000);
+const histText = await page.evaluate(() => document.body.innerText);
+console.log('HISTORY phases:', (histText.match(/(\d+) archived phases?/) ?? ['?', '?'])[1]);
+console.log('HISTORY completed badge:', /COMPLETE/.test(histText) && !/INCOMPLETE/.test(histText));
+await page.screenshot({ path: join(SHOTS, 'seed-4-history.png') });
 
 console.log('screenshots written to', SHOTS);
 await browser.close();

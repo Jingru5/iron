@@ -1,6 +1,6 @@
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
-export type TabName = 'today' | 'calendar' | 'weight' | 'settings';
+export type TabName = 'today' | 'calendar' | 'weight' | 'history' | 'settings';
 
 const S = 22;
 
@@ -48,6 +48,17 @@ export function TabIcon({ name, color }: { name: TabName; color: string }) {
         <Path d="M8 16.5a4.2 4.2 0 0 1 8 0" {...common} />
         <Line x1="12" y1="16.5" x2="10.4" y2="13.6" {...common} />
         <Circle cx="12" cy="16.5" r="0.9" fill={color} stroke="none" />
+      </Svg>
+    );
+  }
+
+  if (name === 'history') {
+    // Stacked layers — archived phases
+    return (
+      <Svg width={S} height={S} viewBox="0 0 24 24">
+        <Path d="M12 3.4 3.6 7.7 12 12l8.4-4.3L12 3.4z" {...common} />
+        <Path d="M3.6 12.1 12 16.4l8.4-4.3" {...common} />
+        <Path d="M3.6 16.4 12 20.7l8.4-4.3" {...common} />
       </Svg>
     );
   }

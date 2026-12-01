@@ -15,11 +15,31 @@ export interface WeightRecord {
   deleted?: boolean;
 }
 
-export type SyncTable = 'events' | 'weights';
+/** One archived run of the plan ("phase"). Immutable once created: the stats
+ *  are snapshotted when the user starts a new phase. */
+export interface PhaseRecord {
+  id: string;
+  planName: string;
+  startDate: string;
+  endDate: string;
+  startWeight: number | null;
+  endWeight: number | null;
+  /** All plan workouts were marked done at least once (see phase.ts). */
+  completed: boolean;
+  /** Date the last missing workout was marked done; null unless completed. */
+  completedOn: string | null;
+  doneCount: number;
+  planLength: number;
+  longestStreak: number;
+  /** epoch ms (client clock) — used for last-write-wins sync */
+  updatedAt: number;
+}
+
+export type SyncTable = 'events' | 'weights' | 'phases';
 
 export interface OutboxOp {
   table: SyncTable;
-  /** date key yyyy-mm-dd */
+  /** date key yyyy-mm-dd for events/weights; phase id for phases */
   id: string;
 }
 
@@ -39,5 +59,21 @@ export interface RemoteEventRow {
 export interface RemoteWeightRow {
   date: string;
   kg: number | string;
+  updated_at: string;
+}
+
+/** Row shape as returned by Supabase / PostgREST for the phases table */
+export interface RemotePhaseRow {
+  id: string;
+  plan_name: string;
+  start_date: string;
+  end_date: string;
+  start_weight: number | string | null;
+  end_weight: number | string | null;
+  completed: boolean;
+  completed_on: string | null;
+  done_count: number;
+  plan_length: number;
+  longest_streak: number;
   updated_at: string;
 }

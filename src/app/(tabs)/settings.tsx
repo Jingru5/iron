@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Card, SectionLabel } from '@/components/Card';
 import { NeonButton } from '@/components/NeonButton';
+import { useAuth } from '@/lib/auth';
 import { timeAgo, today as todayKey } from '@/lib/date';
 import { PLAN_DAYS, weekTag } from '@/lib/plan';
 import { todayState } from '@/lib/queue';
@@ -16,12 +17,14 @@ export default function SettingsScreen() {
   const outbox = useStore((s) => s.outbox);
   const meta = useStore((s) => s.meta);
   const logEvent = useStore((s) => s.logEvent);
-  const clearAll = useStore((s) => s.clearAll);
+  const startNewPhase = useStore((s) => s.startNewPhase);
+  const { session, signOut } = useAuth();
 
   const t = todayKey();
   const { day } = useMemo(() => todayState(events), [events]);
   const currentDay = day?.planDay ?? 1;
   const currentPlan = PLAN_DAYS[currentDay - 1];
+  const hasLogs = Object.values(events).some((e) => !e.deleted);
 
   // null = follow the current week (default); a number = user's explicit pick.
   const [openWeek, setOpenWeek] = useState<number | null>(null);
@@ -71,6 +74,27 @@ export default function SettingsScreen() {
             style={{ marginTop: 14 }}
           />
         </Card>
+
+        {/* Account */}
+        {session ? (
+          <Card>
+            <SectionLabel color={C.cyan}>Account</SectionLabel>
+            <Text style={styles.planLine}>{session.user.email}</Text>
+            <Text style={styles.planSub}>
+              Signed in · this device stays signed in after the first login.
+            </Text>
+            <NeonButton
+              label="Sign out"
+              variant="ghost"
+              onPress={() => void signOut()}
+              style={{ marginTop: 14 }}
+            />
+            <Text style={styles.note}>
+              Local data stays on this device. Sign back in with the same account to resume cloud
+              sync.
+            </Text>
+          </Card>
+        ) : null}
 
         {/* Plan status */}
         <Card>
@@ -159,19 +183,26 @@ export default function SettingsScreen() {
 
         {/* Data */}
         <Card>
-          <SectionLabel color={C.pink}>Data</SectionLabel>
-          <NeonButton
-            label="Clear all data"
-            variant="ghost"
-            onPress={() => {
-              clearAll();
-              void syncNow();
-            }}
-            style={{ marginTop: 12 }}
-          />
+          <SectionLabel color={C.pink}>New phase</SectionLabel>
+          <View style={{ marginTop: 12 }}>
+            <ConfirmButton
+              label="Start new phase"
+              confirmLabel="Tap again to archive & reset"
+              disabled={!hasLogs}
+              onConfirm={() => {
+                startNewPhase();
+                void syncNow();
+              }}
+            />
+          </View>
           <Text style={styles.note}>
-            Erases every workout log and weigh-in — here and in the cloud. There is no undo.
+            Archives this run into History — start/end dates, weights, longest streak and
+            completion — then clears your workout log so Day 1 starts fresh. Weigh-ins are kept.
+            There is no undo.
           </Text>
+          {!hasLogs ? (
+            <Text style={styles.note}>Nothing to archive yet — log a workout first.</Text>
+          ) : null}
         </Card>
 
         {/* About */}
@@ -196,10 +227,12 @@ function ConfirmButton({
   label,
   confirmLabel,
   onConfirm,
+  disabled,
 }: {
   label: string;
   confirmLabel: string;
   onConfirm: () => void;
+  disabled?: boolean;
 }) {
   const [armed, setArmed] = useState(false);
 
@@ -213,6 +246,7 @@ function ConfirmButton({
     <NeonButton
       label={armed ? confirmLabel : label}
       variant={armed ? 'pink' : 'ghost'}
+      disabled={disabled}
       onPress={() => {
         if (armed) {
           setArmed(false);

@@ -6,7 +6,8 @@ bodyweight log. Black + neon design, installable to the iPhone home screen, and
 offline-capable.
 
 Built with Expo (SDK 58) + expo-router + TypeScript on the front, Supabase
-(no auth — single dataset) for storage, and Cloudflare Workers for hosting.
+(Auth + row-level security, single user) for storage, and Cloudflare Workers for
+hosting.
 
 ## How the queue works
 
@@ -30,6 +31,24 @@ midnight, so a late-evening workout still counts as that day. Sync timestamps ar
 UTC instants used only for last-write-wins merging, so they are
 timezone-independent.
 
+## Security & login
+
+The Supabase publishable/anon key is embedded in the web bundle and is public
+by design — it is not a secret. Data is protected by **row-level security**:
+every row carries a `user_id`, and the policies only let `auth.uid()` read or
+write its own rows. The `anon` role has no table access at all.
+
+Because RLS needs an identity, the app has a one-time login. Supabase persists
+the session in local storage and refreshes it automatically, so the password is
+only entered once per device. The password itself is never stored. To revoke a
+device, sign out in Settings or delete the session under Authentication →
+Sessions in the dashboard.
+
+There is no secure way to skip login while also keeping the data private: any
+password or key embedded in the app can be extracted by anyone who opens it.
+The persistent session is the closest equivalent to “no login” after the first
+use.
+
 ## Setup
 
 Requires **Node 22+**.
@@ -39,9 +58,20 @@ npm install
 cp .env.example .env   # fill in your Supabase project URL + publishable key
 ```
 
-Create the tables by pasting `supabase/schema.sql` into
-Supabase Dashboard → SQL Editor → Run. (Without it the app still works
-locally; the sync indicator just shows an error.)
+Then, in the Supabase dashboard:
+
+1. **Authentication → Users → Add user** — create the single account (email +
+   password) and enable **Auto Confirm User**.
+2. **SQL Editor** — paste `supabase/schema.sql` and run it (fresh project), or
+   `supabase/migrate-auth.sql` if the old open tables already exist. Databases
+   created before the History tab also need `supabase/migrate-phases.sql`
+   (adds the `phases` table — safe to run repeatedly).
+3. **Authentication → Providers → Email** — turn **off** “Allow new users to
+   sign up”. This app is single-user; the login screen only signs in.
+4. Optionally enable **leaked password protection** under Authentication →
+   Providers → Email.
+
+Without Supabase keys the app still runs local-only and skips the login screen.
 
 ## Development
 
@@ -80,8 +110,9 @@ full-screen, works offline, and shows an “UPDATE READY” banner after deploys
 
 ## Notes / tradeoffs
 
-- **No auth by design.** Anyone with the URL and the Supabase publishable key
-  can read/write the two tables. Keep the URL to yourself.
+- **Auth + RLS.** The app signs in one account; row-level security scopes every
+  row to that user and the anon role has no table access. The session persists
+  on the device, so login is one-time.
 - Writes are optimistic: they land locally first (zustand + localStorage) and go
   out through an outbox; sync merges per date, last write wins, with tombstones
   for deletes.
