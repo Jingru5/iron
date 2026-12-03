@@ -2,8 +2,9 @@
 // P90X3 schedules.
 //
 // A schedule is an ordered queue of 91 plan days (13 weeks × 7).
-// The built-in presets are Classic (strength-focused) and Lean
-// (cardio/mobility-focused). Users can customize any day; the first
+// The built-in presets are Classic (strength-focused), Lean
+// (cardio/mobility-focused), Mass (muscle-building), and Doubles
+// (Classic plus extra cardio). Users can customize any day; the first
 // edit forks the preset into a custom schedule so the preset stays
 // pristine.
 //
@@ -45,6 +46,28 @@ export const WORKOUT_LIBRARY: Record<string, WorkoutInfo> = {
 
 export const WORKOUT_NAMES = Object.keys(WORKOUT_LIBRARY);
 
+/** Resolve a single workout or a "Workout + Workout" doubles session. */
+function workoutInfo(title: string): WorkoutInfo | undefined {
+  const direct = WORKOUT_LIBRARY[title];
+  if (direct) return direct;
+
+  const parts = title.split(' + ');
+  if (parts.length < 2) return undefined;
+  const infos = parts
+    .map((part) => WORKOUT_LIBRARY[part])
+    .filter((info): info is WorkoutInfo => Boolean(info));
+  if (infos.length !== parts.length) return undefined;
+
+  return {
+    desc: `Doubles session — ${parts.join(' + ')}`,
+    equipment: [...new Set(infos.map((info) => info.equipment))].join(' · '),
+  };
+}
+
+function isDoublesDay(title: string): boolean {
+  return title.includes(' + ');
+}
+
 // Week templates -------------------------------------------------------------
 
 const CLASSIC_W123 = ['Total Synergistics', 'Agility X', 'X3 Yoga', 'The Challenge', 'CVX', 'The Warrior', 'Rest or Dynamix'];
@@ -61,6 +84,46 @@ const LEAN_RECOVERY_2 = ['Isometrix', 'Dynamix', 'Accelerator', 'Pilates X', 'CV
 const LEAN_W9_11 = ['Decelerator', 'MMX', 'Eccentric Lower', 'X3 Yoga', 'Triometrics', 'Eccentric Upper', 'Dynamix'];
 const LEAN_W10_12 = ['MMX', 'Decelerator', 'Triometrics', 'Pilates X', 'Decelerator', 'CVX', 'Dynamix'];
 const LEAN_W13 = ['Isometrix', 'Accelerator', 'Pilates X', 'X3 Yoga', 'Dynamix', 'Dynamix', 'Rest or Dynamix'];
+
+const MASS_W123 = ['Total Synergistics', 'Agility X', 'X3 Yoga', 'The Challenge', 'Pilates X', 'Incinerator', 'Rest or Dynamix'];
+const MASS_RECOVERY_1 = ['Isometrix', 'Dynamix', 'The Warrior', 'Pilates X', 'Agility X', 'X3 Yoga', 'Rest or Dynamix'];
+const MASS_W567 = ['Eccentric Upper', 'Eccentric Lower', 'X3 Yoga', 'Eccentric Upper', 'Eccentric Lower', 'MMX', 'Rest or Dynamix'];
+const MASS_RECOVERY_2 = ['Isometrix', 'Dynamix', 'The Warrior', 'Pilates X', 'Decelerator', 'X3 Yoga', 'Rest or Dynamix'];
+const MASS_W9_11 = MASS_W567;
+const MASS_W10_12 = MASS_W123;
+const MASS_W13 = ['Isometrix', 'X3 Yoga', 'Decelerator', 'Eccentric Lower', 'Eccentric Upper', 'Rest or Dynamix', 'Dynamix Test / Fit Test'];
+
+const DOUBLES_W123 = ['Total Synergistics', 'Agility X + Dynamix', 'X3 Yoga', 'The Challenge', 'CVX + Dynamix', 'The Warrior', 'Dynamix'];
+const DOUBLES_RECOVERY_1 = ['Isometrix', 'Dynamix', 'Accelerator', 'Pilates X', 'CVX', 'X3 Yoga', 'Dynamix'];
+const DOUBLES_W567 = [
+  'Eccentric Upper + Accelerator',
+  'Triometrics',
+  'X3 Yoga',
+  'Eccentric Lower + CVX',
+  'Incinerator + Isometrix',
+  'MMX + Dynamix',
+  'Dynamix',
+];
+const DOUBLES_RECOVERY_2 = ['Isometrix', 'Dynamix', 'Accelerator', 'Pilates X', 'Agility X + Dynamix', 'X3 Yoga', 'Dynamix'];
+const DOUBLES_W9_11 = [
+  'Decelerator + Accelerator',
+  'MMX + Pilates X',
+  'The Challenge + Dynamix',
+  'X3 Yoga + Agility X',
+  'Triometrics + Isometrix',
+  'Total Synergistics + Dynamix',
+  'Dynamix',
+];
+const DOUBLES_W10_12 = [
+  'Decelerator + Accelerator',
+  'CVX + Pilates X',
+  'Eccentric Upper + MMX',
+  'Triometrics + Isometrix',
+  'X3 Yoga + CVX',
+  'Eccentric Lower + Dynamix',
+  'Dynamix',
+];
+const DOUBLES_W13 = ['Isometrix', 'Accelerator', 'Pilates X', 'X3 Yoga', 'Dynamix', 'Dynamix', 'Rest or Dynamix'];
 
 interface WeekSpec {
   block: number;
@@ -101,11 +164,43 @@ const LEAN_WEEKS: WeekSpec[] = [
   { block: 3, peak: true, workouts: LEAN_W13 }, // week 13
 ];
 
+const MASS_WEEKS: WeekSpec[] = [
+  { block: 1, workouts: MASS_W123 }, // week 1
+  { block: 1, workouts: MASS_W123 }, // week 2
+  { block: 1, workouts: MASS_W123 }, // week 3
+  { block: 1, recovery: true, workouts: MASS_RECOVERY_1 }, // week 4
+  { block: 2, workouts: MASS_W567 }, // week 5
+  { block: 2, workouts: MASS_W567 }, // week 6
+  { block: 2, workouts: MASS_W567 }, // week 7
+  { block: 2, recovery: true, workouts: MASS_RECOVERY_2 }, // week 8
+  { block: 3, workouts: MASS_W9_11 }, // week 9
+  { block: 3, workouts: MASS_W10_12 }, // week 10
+  { block: 3, workouts: MASS_W9_11 }, // week 11
+  { block: 3, workouts: MASS_W10_12 }, // week 12
+  { block: 3, peak: true, workouts: MASS_W13 }, // week 13
+];
+
+const DOUBLES_WEEKS: WeekSpec[] = [
+  { block: 1, workouts: DOUBLES_W123 }, // week 1
+  { block: 1, workouts: DOUBLES_W123 }, // week 2
+  { block: 1, workouts: DOUBLES_W123 }, // week 3
+  { block: 1, recovery: true, workouts: DOUBLES_RECOVERY_1 }, // week 4
+  { block: 2, workouts: DOUBLES_W567 }, // week 5
+  { block: 2, workouts: DOUBLES_W567 }, // week 6
+  { block: 2, workouts: DOUBLES_W567 }, // week 7
+  { block: 2, recovery: true, workouts: DOUBLES_RECOVERY_2 }, // week 8
+  { block: 3, workouts: DOUBLES_W9_11 }, // week 9
+  { block: 3, workouts: DOUBLES_W10_12 }, // week 10
+  { block: 3, workouts: DOUBLES_W9_11 }, // week 11
+  { block: 3, workouts: DOUBLES_W10_12 }, // week 12
+  { block: 3, peak: true, workouts: DOUBLES_W13 }, // week 13
+];
+
 function buildDays(weeks: WeekSpec[]): PlanDay[] {
   const days: PlanDay[] = [];
   weeks.forEach((week, wi) => {
     week.workouts.forEach((title, di) => {
-      const info = WORKOUT_LIBRARY[title];
+      const info = workoutInfo(title);
       days.push({
         day: wi * 7 + di + 1,
         week: wi + 1,
@@ -116,7 +211,7 @@ function buildDays(weeks: WeekSpec[]): PlanDay[] {
         title,
         desc: info?.desc ?? '',
         equipment: info?.equipment ?? '',
-        duration: DURATION,
+        duration: isDoublesDay(title) ? '60 min' : DURATION,
       });
     });
   });
@@ -141,14 +236,35 @@ export const P90X3_LEAN = makeSchedule(
   LEAN_WEEKS
 );
 
+export const P90X3_MASS = makeSchedule(
+  'p90x3-mass',
+  'P90X3 Mass',
+  'Heavier resistance volume and repeated lifting for muscle mass.',
+  MASS_WEEKS
+);
+
+export const P90X3_DOUBLES = makeSchedule(
+  'p90x3-doubles',
+  'P90X3 Doubles',
+  'Classic training plus extra cardio — most days pair two workouts.',
+  DOUBLES_WEEKS
+);
+
 export const DEFAULT_SCHEDULE_ID = P90X3_CLASSIC.id;
 
 export const BUILTIN_SCHEDULES: Record<string, Schedule> = {
   [P90X3_CLASSIC.id]: P90X3_CLASSIC,
   [P90X3_LEAN.id]: P90X3_LEAN,
+  [P90X3_MASS.id]: P90X3_MASS,
+  [P90X3_DOUBLES.id]: P90X3_DOUBLES,
 };
 
-export const BUILTIN_SCHEDULE_LIST: Schedule[] = [P90X3_CLASSIC, P90X3_LEAN];
+export const BUILTIN_SCHEDULE_LIST: Schedule[] = [
+  P90X3_CLASSIC,
+  P90X3_LEAN,
+  P90X3_MASS,
+  P90X3_DOUBLES,
+];
 
 /** Resolve a schedule id, falling back to Classic when the id is unknown. */
 export function resolveSchedule(

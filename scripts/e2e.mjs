@@ -174,13 +174,41 @@ try {
   await page.getByText('Choose schedule', { exact: true }).waitFor({ state: 'hidden' });
   await page.screenshot({ path: join(SHOTS, '11-plan-lean.png') });
   step('switching to the Lean preset updates the plan');
+
+  // ---- Mass and Doubles presets are available and load correctly
+  await clickVisible('Change schedule');
+  await expectText('P90X3 Mass');
+  await expectText('P90X3 Doubles');
+  await page.waitForTimeout(400); // let the sheet fade in before the screenshot
+  await page.screenshot({ path: join(SHOTS, '12-plan-schedules.png') });
+  step('schedule picker lists Mass and Doubles');
+
+  await clickVisible('P90X3 Mass');
+  await expectText('P90X3 Mass');
+  await expectText('Total Synergistics');
+  await expectText('DAY 01 / 91');
+  await page.getByText('Choose schedule', { exact: true }).waitFor({ state: 'hidden' });
+  step('switching to the Mass preset updates the plan');
+
+  await clickVisible('Change schedule');
+  await clickVisible('P90X3 Doubles');
+  await expectText('P90X3 Doubles');
+  await expectText('DAY 01 / 91');
+  await page.getByText('Choose schedule', { exact: true }).waitFor({ state: 'hidden' });
+  await clickVisible('WEEK 4'); // close the week left open from the Classic browse
+  await clickVisible('WEEK 1');
+  await expectText('Agility X + Dynamix');
+  await page.screenshot({ path: join(SHOTS, '13-plan-doubles.png') });
+  step('switching to the Doubles preset shows paired workouts');
+
   await clickVisible('Change schedule');
   await clickVisible('P90X3 Classic');
   await expectText('Total Synergistics');
+  await clickVisible('WEEK 4'); // close Week 1, then reopen it for the editor below
+  await clickVisible('WEEK 1');
   step('switching back to Classic restores the original schedule');
 
   // ---- Customize a day → forks a custom copy; delete it afterwards
-  await clickVisible('WEEK 1');
   await clickVisible('EDIT');
   await expectText('Edit workout');
   await clickVisible('Total Synergistics');
@@ -189,7 +217,7 @@ try {
   await page.getByText('Edit workout', { exact: true }).waitFor({ state: 'hidden' });
   await clickVisible('Change schedule');
   await expectText('P90X3 Classic (Custom)');
-  await page.screenshot({ path: join(SHOTS, '12-plan-custom.png') });
+  await page.screenshot({ path: join(SHOTS, '14-plan-custom.png') });
   step('editing a day forks and saves a custom schedule');
   await clickVisible('P90X3 Classic');
   await page.getByText('Choose schedule', { exact: true }).waitFor({ state: 'hidden' });

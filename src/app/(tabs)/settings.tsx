@@ -97,8 +97,8 @@ export default function SettingsScreen() {
           </Text>
           <Text style={styles.planSub}>Today: {currentPlan.title}</Text>
           <Text style={styles.note}>
-            Open the Plan tab to choose Classic, Lean, or a custom schedule, edit day-by-day
-            workouts, and complete or restart the current program.
+            Open the Plan tab to choose Classic, Lean, Mass, Doubles, or a custom schedule,
+            edit day-by-day workouts, and complete or restart the current program.
           </Text>
         </Card>
 
@@ -110,8 +110,8 @@ export default function SettingsScreen() {
             an app and work offline.
           </Text>
           <Text style={styles.aboutText}>
-            IRON v1.1.0 · P90X3 Classic &amp; Lean tracker · single user · data syncs to your
-            private Supabase project.
+            IRON v1.1.0 · P90X3 Classic, Lean, Mass &amp; Doubles tracker · single user · data
+            syncs to your private Supabase project.
           </Text>
         </Card>
       </ScrollView>

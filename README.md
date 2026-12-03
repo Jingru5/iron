@@ -1,10 +1,10 @@
-# IRON — P90X3 Classic & Lean tracker
+# IRON — P90X3 schedule tracker
 
-A single-user workout tracker PWA: the 13-week P90X3 Classic and Lean schedules as
-queues you work through day by day, a calendar of what actually happened, and a
-bodyweight log. Pick a schedule for each run, customize any day into your own
-saved plan, and browse it block by block on the Plan tab. Black + neon design,
-installable to the iPhone home screen, and offline-capable.
+A single-user workout tracker PWA: the 13-week P90X3 Classic, Lean, Mass, and
+Doubles schedules as queues you work through day by day, a calendar of what
+actually happened, and a bodyweight log. Pick a schedule for each run, customize
+any day into your own saved plan, and browse it block by block on the Plan tab.
+Black + neon design, installable to the iPhone home screen, and offline-capable.
 
 Built with Expo (SDK 58) + expo-router + TypeScript on the front, Supabase
 (Auth + row-level security, single user) for storage, and Cloudflare Workers for
@@ -13,8 +13,10 @@ hosting.
 ## How the queue works
 
 The schedule is not tied to calendar dates. It's an ordered queue of 91 plan
-days (13 weeks × 7). Start each run on **Classic** (strength-focused) or
-**Lean** (cardio/mobility-focused), and switch schedules from the Plan tab:
+days (13 weeks × 7). Start each run on **Classic** (strength-focused),
+**Lean** (cardio/mobility-focused), **Mass** (muscle-building), or **Doubles**
+(Classic plus extra cardio; most days pair two workouts), and switch schedules
+from the Plan tab:
 
 - **Done** — the plan advances.
 - **Skip → carry over** — the same workout stays in the queue for tomorrow.
@@ -24,6 +26,8 @@ days (13 weeks × 7). Start each run on **Classic** (strength-focused) or
 - After day 91 the plan restarts from day 1.
 - **Rest or Dynamix** days: “Done” means you rested *or* did the optional workout;
   skips on rest days never carry.
+- **Doubles days** pair two workouts in one session (e.g. “Agility X + Dynamix”)
+  and are planned as 60 minutes.
 
 The Plan tab shows the current program, every block/week/day, and a day editor.
 Editing a built-in preset creates a custom copy (e.g. “P90X3 Lean (Custom)”),

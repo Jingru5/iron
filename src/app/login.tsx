@@ -79,7 +79,7 @@ export default function LoginScreen() {
             <Text style={[styles.wordmark, { color: C.green }, textGlow(C.green, 18, 0.7)]}>
               IRON
             </Text>
-            <SectionLabel>P90X3 Classic &amp; Lean · private log</SectionLabel>
+            <SectionLabel>P90X3 Classic · Lean · Mass · Doubles</SectionLabel>
           </View>
 
           <Card style={styles.card}>
