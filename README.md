@@ -1,9 +1,10 @@
-# IRON — P90X3 Classic tracker
+# IRON — P90X3 Classic & Lean tracker
 
-A single-user workout tracker PWA: the P90X3 Classic 13-week schedule as a queue
-you work through day by day, a calendar of what actually happened, and a
-bodyweight log. Black + neon design, installable to the iPhone home screen, and
-offline-capable.
+A single-user workout tracker PWA: the 13-week P90X3 Classic and Lean schedules as
+queues you work through day by day, a calendar of what actually happened, and a
+bodyweight log. Pick a schedule for each run, customize any day into your own
+saved plan, and browse it block by block on the Plan tab. Black + neon design,
+installable to the iPhone home screen, and offline-capable.
 
 Built with Expo (SDK 58) + expo-router + TypeScript on the front, Supabase
 (Auth + row-level security, single user) for storage, and Cloudflare Workers for
@@ -12,16 +13,24 @@ hosting.
 ## How the queue works
 
 The schedule is not tied to calendar dates. It's an ordered queue of 91 plan
-days (13 weeks × 7):
+days (13 weeks × 7). Start each run on **Classic** (strength-focused) or
+**Lean** (cardio/mobility-focused), and switch schedules from the Plan tab:
 
 - **Done** — the plan advances.
 - **Skip → carry over** — the same workout stays in the queue for tomorrow.
 - **Skip → drop it** — the plan advances past it (today still logs as skipped).
 - **Missed days** (nothing logged) show on the calendar but don't advance the queue;
   fix them later and the queue re-derives automatically.
-- After day 91 (Fit Test) the plan restarts from day 1.
+- After day 91 the plan restarts from day 1.
 - **Rest or Dynamix** days: “Done” means you rested *or* did the optional workout;
   skips on rest days never carry.
+
+The Plan tab shows the current program, every block/week/day, and a day editor.
+Editing a built-in preset creates a custom copy (e.g. “P90X3 Lean (Custom)”),
+switches the active program to it, and leaves the preset untouched. Custom
+schedules are saved locally and synced across devices. **Complete program**
+archives the run to History — COMPLETE when all 91 workouts were done, otherwise
+INCOMPLETE — then clears the workout log; weigh-ins are kept.
 
 ## Dates & timezone
 
@@ -65,7 +74,9 @@ Then, in the Supabase dashboard:
 2. **SQL Editor** — paste `supabase/schema.sql` and run it (fresh project), or
    `supabase/migrate-auth.sql` if the old open tables already exist. Databases
    created before the History tab also need `supabase/migrate-phases.sql`
-   (adds the `phases` table — safe to run repeatedly).
+   (adds the `phases` table), and databases created before schedule management
+   also need `supabase/migrate-plan-state.sql` (adds the synced `plan_state`
+   table). Both are safe to run repeatedly.
 3. **Authentication → Providers → Email** — turn **off** “Allow new users to
    sign up”. This app is single-user; the login screen only signs in.
 4. Optionally enable **leaked password protection** under Authentication →
@@ -115,7 +126,12 @@ full-screen, works offline, and shows an “UPDATE READY” banner after deploys
   on the device, so login is one-time.
 - Writes are optimistic: they land locally first (zustand + localStorage) and go
   out through an outbox; sync merges per date, last write wins, with tombstones
-  for deletes.
+  for deletes. Schedule selection and custom schedules sync as one last-write-wins
+  `plan_state` document.
+- Events are keyed by calendar date, so switch schedules at a phase boundary
+  (Complete program / Start) if you want past days to keep their original plan.
+  Editing a preset mid-run forks a custom copy and updates today's plan
+  immediately.
 - `npx expo install --check` flags `react-native@0.88.0` (SDK 58 pins `0.88.0-rc.x`).
   The web build is unaffected; run `npx expo install --fix` only if you start
   doing native builds.

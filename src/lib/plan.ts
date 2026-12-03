@@ -1,30 +1,18 @@
 // ============================================================
-// P90X3 Classic — 13 weeks × 7 days = 91 plan days.
+// P90X3 schedules.
 //
-// The plan is an ordered queue: each day you do the next workout in
-// sequence. Skipping with "carry over" delays the queue; completing or
-// dropping advances it (see queue.ts). After the final day it starts over.
+// A schedule is an ordered queue of 91 plan days (13 weeks × 7).
+// The built-in presets are Classic (strength-focused) and Lean
+// (cardio/mobility-focused). Users can customize any day; the first
+// edit forks the preset into a custom schedule so the preset stays
+// pristine.
 //
-// Structure:
-//   Block 1:  weeks 1-3  + recovery week 4
-//   Block 2:  weeks 5-7  + recovery week 8
-//   Block 3:  weeks 9-12 + peak week 13
+// The plan is not tied to calendar dates: each day you do the next
+// workout in sequence. Skipping with "carry over" delays the queue;
+// completing or dropping advances it (see queue.ts).
 // ============================================================
 
-export interface PlanDay {
-  /** 1..91 — position in the workout queue */
-  day: number;
-  week: number; // 1..13
-  block: number; // 1..3
-  recovery: boolean; // weeks 4 & 8
-  peak: boolean; // week 13
-  /** "Rest or Dynamix" days: resting counts as done; skipping never carries over. */
-  rest: boolean;
-  title: string;
-  desc: string;
-  equipment: string;
-  duration: string;
-}
+import type { CustomSchedule, PlanDay, Schedule } from './types';
 
 interface WorkoutInfo {
   desc: string;
@@ -33,7 +21,8 @@ interface WorkoutInfo {
 
 const DURATION = '30 min';
 
-const WORKOUT_INFO: Record<string, WorkoutInfo> = {
+/** Workouts available in the P90X3 library (also used by the day editor). */
+export const WORKOUT_LIBRARY: Record<string, WorkoutInfo> = {
   'Total Synergistics': { desc: 'Total-body resistance circuit', equipment: 'Dumbbells · Pull-up bar' },
   'Agility X': { desc: 'Plyometric agility drills', equipment: 'Open floor space' },
   'X3 Yoga': { desc: '30-minute power yoga flow', equipment: 'Mat' },
@@ -54,14 +43,24 @@ const WORKOUT_INFO: Record<string, WorkoutInfo> = {
   'Dynamix Test / Fit Test': { desc: 'Final test day — record your numbers', equipment: 'Pull-up bar · Open floor space' },
 };
 
+export const WORKOUT_NAMES = Object.keys(WORKOUT_LIBRARY);
+
 // Week templates -------------------------------------------------------------
 
-const W123 = ['Total Synergistics', 'Agility X', 'X3 Yoga', 'The Challenge', 'CVX', 'The Warrior', 'Rest or Dynamix'];
-const W456 = ['Eccentric Upper', 'Triometrics', 'X3 Yoga', 'Eccentric Lower', 'Incinerator', 'MMX', 'Rest or Dynamix'];
-const RECOVERY = ['Isometrix', 'Dynamix', 'Accelerator', 'Pilates X', 'CVX', 'X3 Yoga', 'Dynamix'];
-const W9_11 = ['Decelerator', 'Agility X', 'The Challenge', 'X3 Yoga', 'Triometrics', 'Total Synergistics', 'Dynamix'];
-const W10_12 = ['Decelerator', 'MMX', 'Eccentric Upper', 'Triometrics', 'Pilates X', 'Eccentric Lower', 'Dynamix'];
-const W13 = ['Isometrix', 'Accelerator', 'Pilates X', 'X3 Yoga', 'Dynamix', 'Dynamix', 'Dynamix Test / Fit Test'];
+const CLASSIC_W123 = ['Total Synergistics', 'Agility X', 'X3 Yoga', 'The Challenge', 'CVX', 'The Warrior', 'Rest or Dynamix'];
+const CLASSIC_W456 = ['Eccentric Upper', 'Triometrics', 'X3 Yoga', 'Eccentric Lower', 'Incinerator', 'MMX', 'Rest or Dynamix'];
+const CLASSIC_RECOVERY = ['Isometrix', 'Dynamix', 'Accelerator', 'Pilates X', 'CVX', 'X3 Yoga', 'Dynamix'];
+const CLASSIC_W9_11 = ['Decelerator', 'Agility X', 'The Challenge', 'X3 Yoga', 'Triometrics', 'Total Synergistics', 'Dynamix'];
+const CLASSIC_W10_12 = ['Decelerator', 'MMX', 'Eccentric Upper', 'Triometrics', 'Pilates X', 'Eccentric Lower', 'Dynamix'];
+const CLASSIC_W13 = ['Isometrix', 'Accelerator', 'Pilates X', 'X3 Yoga', 'Dynamix', 'Dynamix', 'Dynamix Test / Fit Test'];
+
+const LEAN_W123 = ['Accelerator', 'The Warrior', 'X3 Yoga', 'CVX', 'Isometrix', 'Agility X', 'Dynamix'];
+const LEAN_W456 = ['Triometrics', 'The Warrior', 'X3 Yoga', 'MMX', 'Incinerator', 'CVX', 'Dynamix'];
+const LEAN_RECOVERY_1 = ['Isometrix', 'Dynamix', 'Accelerator', 'Pilates X', 'Agility X', 'X3 Yoga', 'Dynamix'];
+const LEAN_RECOVERY_2 = ['Isometrix', 'Dynamix', 'Accelerator', 'Pilates X', 'CVX', 'X3 Yoga', 'Dynamix'];
+const LEAN_W9_11 = ['Decelerator', 'MMX', 'Eccentric Lower', 'X3 Yoga', 'Triometrics', 'Eccentric Upper', 'Dynamix'];
+const LEAN_W10_12 = ['MMX', 'Decelerator', 'Triometrics', 'Pilates X', 'Decelerator', 'CVX', 'Dynamix'];
+const LEAN_W13 = ['Isometrix', 'Accelerator', 'Pilates X', 'X3 Yoga', 'Dynamix', 'Dynamix', 'Rest or Dynamix'];
 
 interface WeekSpec {
   block: number;
@@ -70,35 +69,50 @@ interface WeekSpec {
   workouts: string[];
 }
 
-const WEEK_SPECS: WeekSpec[] = [
-  { block: 1, workouts: W123 }, // week 1
-  { block: 1, workouts: W123 }, // week 2
-  { block: 1, workouts: W123 }, // week 3
-  { block: 1, recovery: true, workouts: RECOVERY }, // week 4
-  { block: 2, workouts: W456 }, // week 5
-  { block: 2, workouts: W456 }, // week 6
-  { block: 2, workouts: W456 }, // week 7
-  { block: 2, recovery: true, workouts: RECOVERY }, // week 8
-  { block: 3, workouts: W9_11 }, // week 9
-  { block: 3, workouts: W10_12 }, // week 10
-  { block: 3, workouts: W9_11 }, // week 11
-  { block: 3, workouts: W10_12 }, // week 12
-  { block: 3, peak: true, workouts: W13 }, // week 13
+const CLASSIC_WEEKS: WeekSpec[] = [
+  { block: 1, workouts: CLASSIC_W123 }, // week 1
+  { block: 1, workouts: CLASSIC_W123 }, // week 2
+  { block: 1, workouts: CLASSIC_W123 }, // week 3
+  { block: 1, recovery: true, workouts: CLASSIC_RECOVERY }, // week 4
+  { block: 2, workouts: CLASSIC_W456 }, // week 5
+  { block: 2, workouts: CLASSIC_W456 }, // week 6
+  { block: 2, workouts: CLASSIC_W456 }, // week 7
+  { block: 2, recovery: true, workouts: CLASSIC_RECOVERY }, // week 8
+  { block: 3, workouts: CLASSIC_W9_11 }, // week 9
+  { block: 3, workouts: CLASSIC_W10_12 }, // week 10
+  { block: 3, workouts: CLASSIC_W9_11 }, // week 11
+  { block: 3, workouts: CLASSIC_W10_12 }, // week 12
+  { block: 3, peak: true, workouts: CLASSIC_W13 }, // week 13
 ];
 
-export const PLAN_DAYS: PlanDay[] = (() => {
+const LEAN_WEEKS: WeekSpec[] = [
+  { block: 1, workouts: LEAN_W123 }, // week 1
+  { block: 1, workouts: LEAN_W123 }, // week 2
+  { block: 1, workouts: LEAN_W123 }, // week 3
+  { block: 1, recovery: true, workouts: LEAN_RECOVERY_1 }, // week 4
+  { block: 2, workouts: LEAN_W456 }, // week 5
+  { block: 2, workouts: LEAN_W456 }, // week 6
+  { block: 2, workouts: LEAN_W456 }, // week 7
+  { block: 2, recovery: true, workouts: LEAN_RECOVERY_2 }, // week 8
+  { block: 3, workouts: LEAN_W9_11 }, // week 9
+  { block: 3, workouts: LEAN_W10_12 }, // week 10
+  { block: 3, workouts: LEAN_W9_11 }, // week 11
+  { block: 3, workouts: LEAN_W10_12 }, // week 12
+  { block: 3, peak: true, workouts: LEAN_W13 }, // week 13
+];
+
+function buildDays(weeks: WeekSpec[]): PlanDay[] {
   const days: PlanDay[] = [];
-  WEEK_SPECS.forEach((week, wi) => {
+  weeks.forEach((week, wi) => {
     week.workouts.forEach((title, di) => {
-      const info = WORKOUT_INFO[title];
-      const rest = title === 'Rest or Dynamix';
+      const info = WORKOUT_LIBRARY[title];
       days.push({
         day: wi * 7 + di + 1,
         week: wi + 1,
         block: week.block,
         recovery: Boolean(week.recovery),
         peak: Boolean(week.peak),
-        rest,
+        rest: title === 'Rest or Dynamix',
         title,
         desc: info?.desc ?? '',
         equipment: info?.equipment ?? '',
@@ -107,26 +121,99 @@ export const PLAN_DAYS: PlanDay[] = (() => {
     });
   });
   return days;
-})();
-
-export const PLAN_LENGTH = PLAN_DAYS.length; // 91
-
-/** Stored on every archived phase record so History can label past runs.
- *  Future plans/schedules just supply their own name here. */
-export const PLAN_NAME = 'P90X3 Classic Schedule';
-
-/** Plan day for a 1-based day number, wrapped into the plan length. */
-export function planDay(n: number): PlanDay {
-  const i = (((n - 1) % PLAN_LENGTH) + PLAN_LENGTH) % PLAN_LENGTH;
-  return PLAN_DAYS[i];
 }
 
-export function nextDayNumber(n: number): number {
-  return n >= PLAN_LENGTH ? 1 : n + 1;
+function makeSchedule(id: string, name: string, description: string, weeks: WeekSpec[]): Schedule {
+  return { id, name, description, days: buildDays(weeks), builtin: true };
+}
+
+export const P90X3_CLASSIC = makeSchedule(
+  'p90x3-classic',
+  'P90X3 Classic',
+  'The original strength-focused P90X3 calendar.',
+  CLASSIC_WEEKS
+);
+
+export const P90X3_LEAN = makeSchedule(
+  'p90x3-lean',
+  'P90X3 Lean',
+  'Cardio and mobility-focused P90X3 calendar for lean muscle.',
+  LEAN_WEEKS
+);
+
+export const DEFAULT_SCHEDULE_ID = P90X3_CLASSIC.id;
+
+export const BUILTIN_SCHEDULES: Record<string, Schedule> = {
+  [P90X3_CLASSIC.id]: P90X3_CLASSIC,
+  [P90X3_LEAN.id]: P90X3_LEAN,
+};
+
+export const BUILTIN_SCHEDULE_LIST: Schedule[] = [P90X3_CLASSIC, P90X3_LEAN];
+
+/** Resolve a schedule id, falling back to Classic when the id is unknown. */
+export function resolveSchedule(
+  id: string,
+  customSchedules: Record<string, CustomSchedule> = {}
+): Schedule {
+  const custom = customSchedules[id];
+  if (custom && custom.days.length) return custom;
+  return BUILTIN_SCHEDULES[id] ?? P90X3_CLASSIC;
+}
+
+/** All schedules in picker order: presets first, then custom plans by name. */
+export function scheduleList(customSchedules: Record<string, CustomSchedule>): Schedule[] {
+  return [
+    ...BUILTIN_SCHEDULE_LIST,
+    ...Object.values(customSchedules).sort((a, b) => a.name.localeCompare(b.name)),
+  ];
+}
+
+/** Plan day for a 1-based day number, wrapped into the schedule length. */
+export function getPlanDay(schedule: Schedule, n: number): PlanDay {
+  const length = schedule.days.length;
+  const i = (((n - 1) % length) + length) % length;
+  return schedule.days[i];
+}
+
+export function nextDayNumber(n: number, length: number): number {
+  return n >= length ? 1 : n + 1;
 }
 
 export function weekTag(d: PlanDay): string {
   if (d.recovery) return 'Recovery Week';
   if (d.peak) return 'Peak Week';
   return `Block ${d.block}`;
+}
+
+/** Ids are client-generated text keys. */
+export function newScheduleId(): string {
+  return `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** Keep generated custom names distinct inside the user's collection. */
+export function uniqueScheduleName(
+  base: string,
+  customSchedules: Record<string, CustomSchedule>
+): string {
+  const names = new Set(Object.values(customSchedules).map((s) => s.name));
+  if (!names.has(base)) return base;
+  let n = 2;
+  while (names.has(`${base} ${n}`)) n += 1;
+  return `${base} ${n}`;
+}
+
+/** Fork a schedule into an editable custom copy. */
+export function copySchedule(
+  base: Schedule,
+  customSchedules: Record<string, CustomSchedule>
+): CustomSchedule {
+  return {
+    id: newScheduleId(),
+    name: uniqueScheduleName(`${base.name} (Custom)`, customSchedules),
+    description: base.description,
+    days: base.days.map((d) => ({ ...d })),
+    builtin: false,
+    sourceId: base.id,
+    updatedAt: Date.now(),
+  };
 }

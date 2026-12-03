@@ -12,7 +12,6 @@
 // automatically re-derives what "today's workout" is. That's intentional.
 
 import { addDays, today } from './date';
-import { PLAN_LENGTH } from './plan';
 import type { DayEvent } from './types';
 
 export type DayStatus =
@@ -49,8 +48,13 @@ export interface Derivation {
 }
 
 /** Derive day-by-day state from the event log, walking from the plan start
- *  through `to` (inclusive). Dates after today are treated as scheduled. */
-export function derive(events: Record<string, DayEvent>, to: string): Derivation {
+ *  through `to` (inclusive). Dates after today are treated as scheduled.
+ *  `planLength` is the number of days in the active schedule. */
+export function derive(
+  events: Record<string, DayEvent>,
+  to: string,
+  planLength: number
+): Derivation {
   const t = today();
   const eventDates = Object.entries(events)
     .filter(([, e]) => !e.deleted)
@@ -85,7 +89,7 @@ export function derive(events: Record<string, DayEvent>, to: string): Derivation
 
     if (status === 'done' || status === 'skip_drop') {
       carry = null;
-      pointer = pointer >= PLAN_LENGTH ? 1 : pointer + 1;
+      pointer = pointer >= planLength ? 1 : pointer + 1;
     } else if (status === 'skip_carry') {
       carry = {
         planDay: pointer,
@@ -103,9 +107,9 @@ export function derive(events: Record<string, DayEvent>, to: string): Derivation
 }
 
 /** Today's derived state plus the full derivation through today. */
-export function todayState(events: Record<string, DayEvent>) {
+export function todayState(events: Record<string, DayEvent>, planLength: number) {
   const t = today();
-  const derivation = derive(events, t);
+  const derivation = derive(events, t, planLength);
   const day = derivation.days.get(t);
   return { t, derivation, day };
 }

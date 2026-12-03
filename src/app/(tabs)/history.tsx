@@ -5,6 +5,7 @@ import { Card, SectionLabel } from '@/components/Card';
 import { fmt } from '@/lib/date';
 import { calendarDays, computePhaseStats, type PhaseStats } from '@/lib/phase';
 import { useStore } from '@/lib/store';
+import { useActiveSchedule } from '@/lib/useSchedule';
 import { C, F } from '@/lib/theme';
 
 const fmtDay = (k: string) => fmt(k, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -17,10 +18,14 @@ export default function HistoryScreen() {
   const events = useStore((s) => s.events);
   const weights = useStore((s) => s.weights);
   const phases = useStore((s) => s.phases);
+  const schedule = useActiveSchedule();
 
   // The ongoing run is never stored — it's derived live from the event log
-  // and disappears once "Start new phase" archives it.
-  const current = useMemo(() => computePhaseStats({ events, weights }), [events, weights]);
+  // and disappears once the program is archived from the Plan tab.
+  const current = useMemo(
+    () => computePhaseStats({ events, weights, schedule }),
+    [events, weights, schedule]
+  );
 
   const list = useMemo(
     () =>
@@ -53,8 +58,8 @@ export default function HistoryScreen() {
           <Card>
             <SectionLabel color={C.cyan}>How it works</SectionLabel>
             <Text style={styles.empty}>
-              When you finish a run — or just want a fresh start — use “Start new phase” in
-              Settings. It archives the run here (dates, weights, streak and completion) before
+              When you finish a run — or just want a fresh start — use “Complete program” on the
+              Plan tab. It archives the run here (dates, weights, streak and completion) before
               clearing your workout log, so history is never lost. Weigh-ins stay on the Weight
               tab.
             </Text>

@@ -14,8 +14,9 @@
 --   public by design; RLS — not the key — protects the data.
 --
 -- Upgrading an existing database? Run supabase/migrate-auth.sql (adds
--- user_id + RLS to old open tables) and supabase/migrate-phases.sql
--- (adds the phase-history table) instead.
+-- user_id + RLS to old open tables), supabase/migrate-phases.sql (adds the
+-- phase-history table), and supabase/migrate-plan-state.sql (adds schedule
+-- selection + custom schedules) instead.
 -- ============================================================
 
 -- Guard: stop early if the old (pre-auth) tables already exist.
@@ -52,7 +53,7 @@ create table if not exists public.weights (
 );
 
 -- One archived run of the plan ("phase"). Rows are immutable snapshots
--- written when the user starts a new phase; the app syncs them by
+-- written when the user completes a program; the app syncs them by
 -- last-write-wins on updated_at. id is a client-generated text key.
 create table if not exists public.phases (
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -71,9 +72,18 @@ create table if not exists public.phases (
   primary key (user_id, id)
 );
 
+-- Active schedule + user-customized schedules, stored as one LWW document.
+create table if not exists public.plan_state (
+  user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  active_schedule_id text not null,
+  custom_schedules jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null
+);
+
 alter table public.events enable row level security;
 alter table public.weights enable row level security;
 alter table public.phases enable row level security;
+alter table public.plan_state enable row level security;
 
 drop policy if exists "owner can read and write events" on public.events;
 create policy "owner can read and write events" on public.events
@@ -93,13 +103,21 @@ create policy "owner can read and write phases" on public.phases
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
+drop policy if exists "owner can read and write plan_state" on public.plan_state;
+create policy "owner can read and write plan_state" on public.plan_state
+  for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
 -- The anon key is public in the web bundle; it must not reach these tables.
 revoke all on public.events from anon;
 revoke all on public.weights from anon;
 revoke all on public.phases from anon;
+revoke all on public.plan_state from anon;
 grant select, insert, update, delete on public.events to authenticated;
 grant select, insert, update, delete on public.weights to authenticated;
 grant select, insert, update, delete on public.phases to authenticated;
+grant select, insert, update, delete on public.plan_state to authenticated;
 
 -- Make PostgREST pick up the new columns/keys immediately.
 notify pgrst, 'reload schema';

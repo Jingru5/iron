@@ -37,6 +37,11 @@ yarn-error.*
 # cloudflare
 .wrangler/
 
+# AI assistant tooling (local only, not needed to build or run the app)
+.claude/
+.serena/*
+!.serena/project.yml
+
 # playwright
 playwright-report/
 test-results/

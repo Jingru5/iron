@@ -1,6 +1,6 @@
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
-export type TabName = 'today' | 'calendar' | 'weight' | 'history' | 'settings';
+export type TabName = 'today' | 'calendar' | 'plan' | 'weight' | 'history' | 'settings';
 
 const S = 22;
 
@@ -36,6 +36,19 @@ export function TabIcon({ name, color }: { name: TabName; color: string }) {
         <Circle cx="8.6" cy="14.8" r="1.1" fill={color} stroke="none" />
         <Circle cx="12" cy="14.8" r="1.1" fill={color} stroke="none" />
         <Circle cx="15.4" cy="14.8" r="1.1" fill={color} stroke="none" />
+      </Svg>
+    );
+  }
+
+  if (name === 'plan') {
+    // Clipboard with schedule lines
+    return (
+      <Svg width={S} height={S} viewBox="0 0 24 24">
+        <Rect x="4" y="4" width="16" height="17" rx="3" {...common} />
+        <Path d="M9 4.2V3.4a1.4 1.4 0 0 1 1.4-1.4h3.2A1.4 1.4 0 0 1 15 3.4v.8" {...common} />
+        <Line x1="8" y1="9" x2="16" y2="9" {...common} />
+        <Line x1="8" y1="13" x2="16" y2="13" {...common} />
+        <Line x1="8" y1="17" x2="13" y2="17" {...common} />
       </Svg>
     );
   }

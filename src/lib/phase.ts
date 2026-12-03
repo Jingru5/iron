@@ -10,10 +10,9 @@
 //   start/end weight → first/last weigh-in inside the phase date range
 
 import { addDays, today } from './date';
-import { PLAN_LENGTH, PLAN_NAME } from './plan';
 import { derive } from './queue';
 import { weightEntries } from './weightStats';
-import type { DayEvent, PhaseRecord, WeightRecord } from './types';
+import type { DayEvent, PhaseRecord, Schedule, WeightRecord } from './types';
 
 /** The snapshotable part of a PhaseRecord (no id / sync timestamp). */
 export type PhaseStats = Omit<PhaseRecord, 'id' | 'updatedAt'>;
@@ -34,12 +33,12 @@ export function newPhaseId(): string {
 export function computePhaseStats({
   events,
   weights,
-  planName = PLAN_NAME,
+  schedule,
   to = today(),
 }: {
   events: Record<string, DayEvent>;
   weights: Record<string, WeightRecord>;
-  planName?: string;
+  schedule: Schedule;
   to?: string;
 }): PhaseStats | null {
   const eventDates = Object.entries(events)
@@ -50,7 +49,8 @@ export function computePhaseStats({
 
   const startDate = eventDates[0];
   const endDate = to >= startDate ? to : startDate;
-  const derivation = derive(events, endDate);
+  const planLength = schedule.days.length;
+  const derivation = derive(events, endDate, planLength);
 
   let streak = 0;
   let longestStreak = 0;
@@ -64,7 +64,7 @@ export function computePhaseStats({
       streak += 1;
       if (streak > longestStreak) longestStreak = streak;
       donePlanDays.add(day.planDay);
-      if (completedOn === null && donePlanDays.size >= PLAN_LENGTH) completedOn = d;
+      if (completedOn === null && donePlanDays.size >= planLength) completedOn = d;
     } else {
       streak = 0;
     }
@@ -75,7 +75,7 @@ export function computePhaseStats({
   const last = points[points.length - 1];
 
   return {
-    planName,
+    planName: schedule.name,
     startDate,
     endDate,
     startWeight: first ? first.kg : null,
@@ -83,7 +83,7 @@ export function computePhaseStats({
     completed: completedOn !== null,
     completedOn,
     doneCount: donePlanDays.size,
-    planLength: PLAN_LENGTH,
+    planLength,
     longestStreak,
   };
 }

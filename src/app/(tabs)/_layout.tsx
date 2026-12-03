@@ -30,15 +30,17 @@ export default function TabsLayout() {
         },
         tabBarLabelStyle: {
           fontFamily: F.display,
-          fontSize: 10,
+          fontSize: 8.5,
           fontWeight: '600',
-          letterSpacing: 1.4,
+          letterSpacing: 0.5,
           textTransform: 'uppercase',
         },
+        tabBarItemStyle: { paddingHorizontal: 2 },
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Today', tabBarIcon: tabIcon('today') }} />
       <Tabs.Screen name="calendar" options={{ title: 'Calendar', tabBarIcon: tabIcon('calendar') }} />
+      <Tabs.Screen name="plan" options={{ title: 'Plan', tabBarIcon: tabIcon('plan') }} />
       <Tabs.Screen name="weight" options={{ title: 'Weight', tabBarIcon: tabIcon('weight') }} />
       <Tabs.Screen name="history" options={{ title: 'History', tabBarIcon: tabIcon('history') }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: tabIcon('settings') }} />

@@ -23,18 +23,31 @@ page.on('console', (m) => {
 });
 page.on('pageerror', (e) => problems.push(`pageerror: ${e}`));
 
-/** Click the first *visible* element matching text (tabs keep old screens mounted). */
+/** Click the first visible element matching text (tabs keep old screens mounted).
+ *  Also ignores matches hidden underneath a modal/backdrop by hit-testing the
+ *  element's center point before clicking. */
 async function clickVisible(text, opts = {}) {
   const loc = page.getByText(text, { exact: true, ...opts });
   await loc.first().waitFor({ state: 'visible', timeout: 30000 });
   const n = await loc.count();
   for (let i = 0; i < n; i++) {
-    if (await loc.nth(i).isVisible()) {
-      await loc.nth(i).click();
-      return;
-    }
+    const el = loc.nth(i);
+    if (!(await el.isVisible())) continue;
+    await el.scrollIntoViewIfNeeded().catch(() => {});
+    const box = await el.boundingBox();
+    if (!box) continue;
+    const onTop = await el.evaluate(
+      (node, point) => {
+        const hit = document.elementFromPoint(point.x, point.y);
+        return Boolean(hit && (node === hit || node.contains(hit) || hit.contains(node)));
+      },
+      { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    );
+    if (!onTop) continue;
+    await el.click();
+    return;
   }
-  throw new Error(`no visible element with text "${text}"`);
+  throw new Error(`no clickable element with text "${text}"`);
 }
 
 async function expectText(text, timeout = 20000) {
@@ -121,15 +134,15 @@ try {
   await page.screenshot({ path: join(SHOTS, '6-weight.png') });
   step('weight logging works (84.5 → 84.1)');
 
-  // ---- Settings
-  await clickVisible('Settings');
-  await expectText('Day 1 of 91');
-  await page.screenshot({ path: join(SHOTS, '7-settings.png') });
+  // ---- Plan
+  await clickVisible('Plan');
+  await expectText('P90X3 Classic');
+  await expectText('DAY 01 / 91');
   // expand a different week in the schedule browser
   await clickVisible('WEEK 4');
   await expectText('Pilates X');
-  await page.screenshot({ path: join(SHOTS, '8-settings-schedule.png') });
-  step('settings + schedule browser render');
+  await page.screenshot({ path: join(SHOTS, '7-plan.png') });
+  step('plan + schedule browser render');
 
   // ---- History shows the live run as IN PROGRESS
   await clickVisible('History');
@@ -137,19 +150,57 @@ try {
   await page.screenshot({ path: join(SHOTS, '9-history-current.png') });
   step('history shows the current run as IN PROGRESS');
 
-  // ---- Start new phase → archived into History
-  await clickVisible('Settings');
-  await clickVisible('Start new phase');
-  await clickVisible('Tap again to archive & reset');
-  await expectText('Nothing to archive yet');
-  step('start new phase archives the run and clears the log');
+  // ---- Complete program → archived into History
+  await clickVisible('Plan');
+  await clickVisible('Complete program');
+  await clickVisible('Tap again to complete');
+  await expectText('Program archived as incomplete.');
+  step('completing the program archives the run and clears the log');
   await clickVisible('History');
-  await expectText('P90X3 Classic Schedule');
+  await expectText('P90X3 Classic');
   await expectText('INCOMPLETE');
   const histText = await page.evaluate(() => document.body.innerText);
   if (/IN PROGRESS/.test(histText)) throw new Error('archived run still shows IN PROGRESS');
   await page.screenshot({ path: join(SHOTS, '10-history.png') });
   step('history tab shows the archived phase');
+
+  // ---- Switch to Lean on the Plan tab (no active log → no archive prompt)
+  await clickVisible('Plan');
+  await clickVisible('Change schedule');
+  await clickVisible('P90X3 Lean');
+  await expectText('P90X3 Lean');
+  await expectText('Accelerator');
+  await expectText('DAY 01 / 91');
+  await page.getByText('Choose schedule', { exact: true }).waitFor({ state: 'hidden' });
+  await page.screenshot({ path: join(SHOTS, '11-plan-lean.png') });
+  step('switching to the Lean preset updates the plan');
+  await clickVisible('Change schedule');
+  await clickVisible('P90X3 Classic');
+  await expectText('Total Synergistics');
+  step('switching back to Classic restores the original schedule');
+
+  // ---- Customize a day → forks a custom copy; delete it afterwards
+  await clickVisible('WEEK 1');
+  await clickVisible('EDIT');
+  await expectText('Edit workout');
+  await clickVisible('Total Synergistics');
+  await clickVisible('Accelerator');
+  await clickVisible('Save day');
+  await page.getByText('Edit workout', { exact: true }).waitFor({ state: 'hidden' });
+  await clickVisible('Change schedule');
+  await expectText('P90X3 Classic (Custom)');
+  await page.screenshot({ path: join(SHOTS, '12-plan-custom.png') });
+  step('editing a day forks and saves a custom schedule');
+  await clickVisible('P90X3 Classic');
+  await page.getByText('Choose schedule', { exact: true }).waitFor({ state: 'hidden' });
+  await clickVisible('Change schedule');
+  await clickVisible('DELETE');
+  await clickVisible('Delete');
+  const customLeft = await page.getByText('P90X3 Classic (Custom)', { exact: true }).count();
+  if (customLeft) throw new Error('custom schedule was not deleted');
+  await page.mouse.click(195, 40);
+  await page.getByText('Choose schedule', { exact: true }).waitFor({ state: 'hidden' });
+  step('custom schedules can be deleted');
 
   // ---- Service worker registered
   const swControlled = await page.evaluate(async () => {

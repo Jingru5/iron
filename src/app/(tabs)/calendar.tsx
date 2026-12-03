@@ -7,16 +7,22 @@ import { DaySheet } from '@/components/DaySheet';
 import { dateKey, monthDays, monthLabel } from '@/lib/date';
 import { DerivedDay, derive } from '@/lib/queue';
 import { useStore } from '@/lib/store';
+import { useActiveSchedule } from '@/lib/useSchedule';
 import { C, F, radius } from '@/lib/theme';
 
 export default function CalendarScreen() {
   const events = useStore((s) => s.events);
   const weights = useStore((s) => s.weights);
+  const schedule = useActiveSchedule();
+  const planLength = schedule.days.length;
   const [ym, setYm] = useState(() => ({ y: new Date().getFullYear(), m: new Date().getMonth() }));
   const [selected, setSelected] = useState<{ date: string; day?: DerivedDay } | null>(null);
 
   const monthEnd = dateKey(new Date(ym.y, ym.m + 1, 0));
-  const derivation = useMemo(() => derive(events, monthEnd), [events, monthEnd]);
+  const derivation = useMemo(
+    () => derive(events, monthEnd, planLength),
+    [events, monthEnd, planLength]
+  );
 
   const stats = useMemo(() => {
     let done = 0;

@@ -30,7 +30,7 @@ const phases = {};
   end.setDate(end.getDate() + 95);
   phases['p-demo-seed'] = {
     id: 'p-demo-seed',
-    planName: 'P90X3 Classic Schedule',
+    planName: 'P90X3 Classic',
     startDate: key(start),
     endDate: key(end),
     startWeight: 87.4,
@@ -120,6 +120,13 @@ console.log('HISTORY phases:', (histText.match(/(\d+) archived phases?/) ?? ['?'
 console.log('HISTORY current run badge:', /IN PROGRESS/.test(histText));
 console.log('HISTORY completed badge:', /COMPLETE/.test(histText) && !/INCOMPLETE/.test(histText));
 await page.screenshot({ path: join(SHOTS, 'seed-4-history.png') });
+
+await clickVisible('Plan');
+await page.waitForTimeout(1000);
+const planText = await page.evaluate(() => document.body.innerText);
+console.log('PLAN active program:', /CURRENT PROGRAM/.test(planText) ? 'render ok' : 'missing');
+console.log('PLAN day line:', (planText.match(/DAY \d+ \/ \d+/) ?? ['?'])[0]);
+await page.screenshot({ path: join(SHOTS, 'seed-5-plan.png') });
 
 console.log('screenshots written to', SHOTS);
 await browser.close();

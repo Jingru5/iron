@@ -1,5 +1,47 @@
 export type EventStatus = 'done' | 'skip_carry' | 'skip_drop' | 'reset';
 
+/** One day in a workout schedule. */
+export interface PlanDay {
+  /** 1-based position in the schedule */
+  day: number;
+  week: number;
+  block: number;
+  recovery: boolean;
+  peak: boolean;
+  /** "Rest or Dynamix" days: resting counts as done; skipping never carries over. */
+  rest: boolean;
+  title: string;
+  desc: string;
+  equipment: string;
+  duration: string;
+}
+
+/** A workout schedule — either a built-in preset or a user-customized copy. */
+export interface Schedule {
+  id: string;
+  name: string;
+  description: string;
+  days: PlanDay[];
+  /** True for the presets shipped in code; false for user copies. */
+  builtin: boolean;
+  /** For custom copies, the schedule they were forked from. */
+  sourceId?: string;
+}
+
+/** A user-customized schedule persisted and synced with the rest of the data. */
+export interface CustomSchedule extends Schedule {
+  builtin: false;
+  updatedAt: number;
+}
+
+/** Active schedule + the user's custom schedules. Synced as one LWW document. */
+export interface PlanState {
+  activeScheduleId: string;
+  customSchedules: Record<string, CustomSchedule>;
+  /** epoch ms; 0 means the user has never changed the plan locally. */
+  updatedAt: number;
+}
+
 /** One event per calendar date. `deleted` is a local tombstone so a cleared
  *  day cannot be resurrected by an older cloud copy during sync. */
 export interface DayEvent {
@@ -35,11 +77,11 @@ export interface PhaseRecord {
   updatedAt: number;
 }
 
-export type SyncTable = 'events' | 'weights' | 'phases';
+export type SyncTable = 'events' | 'weights' | 'phases' | 'plan';
 
 export interface OutboxOp {
   table: SyncTable;
-  /** date key yyyy-mm-dd for events/weights; phase id for phases */
+  /** date key yyyy-mm-dd for events/weights; phase id for phases; 'state' for plan */
   id: string;
 }
 
@@ -59,6 +101,13 @@ export interface RemoteEventRow {
 export interface RemoteWeightRow {
   date: string;
   kg: number | string;
+  updated_at: string;
+}
+
+/** Row shape as returned by Supabase / PostgREST for the plan_state table */
+export interface RemotePlanRow {
+  active_schedule_id: string;
+  custom_schedules: Record<string, CustomSchedule> | string;
   updated_at: string;
 }
 

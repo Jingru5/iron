@@ -3,9 +3,10 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { NeonButton } from './NeonButton';
 import { Sheet } from './Sheet';
 import { fmtLong, today as todayKey } from '@/lib/date';
-import { planDay, weekTag } from '@/lib/plan';
+import { getPlanDay, weekTag } from '@/lib/plan';
 import type { DerivedDay } from '@/lib/queue';
 import { useStore } from '@/lib/store';
+import { useActiveSchedule } from '@/lib/useSchedule';
 import { C, F, label as labelStyle, radius } from '@/lib/theme';
 
 const STATUS_TEXT: Record<string, string> = {
@@ -32,6 +33,7 @@ export function DaySheet({
   const weights = useStore((s) => s.weights);
   const setWeight = useStore((s) => s.setWeight);
   const clearWeight = useStore((s) => s.clearWeight);
+  const schedule = useActiveSchedule();
 
   const weightEntry = date ? weights[date] : undefined;
   const loggedWeight =
@@ -49,7 +51,7 @@ export function DaySheet({
 
   if (!date) return null;
 
-  const plan = day ? planDay(day.planDay) : null;
+  const plan = day ? getPlanDay(schedule, day.planDay) : null;
   const editable = date <= todayKey();
   const current = day?.status;
 
@@ -107,12 +109,14 @@ export function DaySheet({
                 onPress={() => act(() => logEvent(date, 'done'))}
                 style={styles.actionBtn}
               />
-              <NeonButton
-                label="Skip · Carry"
-                variant={current === 'skip_carry' ? 'pink' : 'dark'}
-                onPress={() => act(() => logEvent(date, 'skip_carry'))}
-                style={styles.actionBtn}
-              />
+              {!plan.rest ? (
+                <NeonButton
+                  label="Skip · Carry"
+                  variant={current === 'skip_carry' ? 'pink' : 'dark'}
+                  onPress={() => act(() => logEvent(date, 'skip_carry'))}
+                  style={styles.actionBtn}
+                />
+              ) : null}
               <NeonButton
                 label="Skip · Drop"
                 variant={current === 'skip_drop' ? 'pink' : 'dark'}

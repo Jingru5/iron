@@ -7,9 +7,10 @@ import { NeonButton } from '@/components/NeonButton';
 import { ProgressBar } from '@/components/ProgressBar';
 import { SkipSheet } from '@/components/SkipSheet';
 import { fmtLong, parseKey, timeAgo, today as todayKey } from '@/lib/date';
-import { PLAN_LENGTH, nextDayNumber, planDay, weekTag } from '@/lib/plan';
+import { getPlanDay, nextDayNumber, weekTag } from '@/lib/plan';
 import { todayState } from '@/lib/queue';
 import { useStore } from '@/lib/store';
+import { useActiveSchedule } from '@/lib/useSchedule';
 import { C, F, glow, textGlow } from '@/lib/theme';
 import { deltaDays, weightEntries } from '@/lib/weightStats';
 
@@ -20,16 +21,18 @@ export default function TodayScreen() {
   const meta = useStore((s) => s.meta);
   const logEvent = useStore((s) => s.logEvent);
   const clearEvent = useStore((s) => s.clearEvent);
+  const schedule = useActiveSchedule();
+  const planLength = schedule.days.length;
 
   const [skipOpen, setSkipOpen] = useState(false);
 
   const t = todayKey();
-  const { day } = useMemo(() => todayState(events), [events]);
-  const plan = planDay(day?.planDay ?? 1);
+  const { day } = useMemo(() => todayState(events, planLength), [events, planLength]);
+  const plan = getPlanDay(schedule, day?.planDay ?? 1);
   const status = day?.status ?? 'pending';
 
-  const nextNum = nextDayNumber(plan.day);
-  const nextPlan = planDay(nextNum);
+  const nextNum = nextDayNumber(plan.day, planLength);
+  const nextPlan = getPlanDay(schedule, nextNum);
 
   const pending = status === 'pending';
   const isDone = status === 'done';
@@ -82,13 +85,13 @@ export default function TodayScreen() {
           <Text style={styles.date}>{fmtLong(t)}</Text>
           <View style={styles.progressHead}>
             <SectionLabel style={{ color: accent }}>
-              DAY {String(plan.day).padStart(2, '0')} / {PLAN_LENGTH}
+              DAY {String(plan.day).padStart(2, '0')} / {planLength}
             </SectionLabel>
             <SectionLabel>
               {weekTag(plan).toUpperCase()} · WEEK {plan.week}
             </SectionLabel>
           </View>
-          <ProgressBar value={plan.day / PLAN_LENGTH} color={accent} />
+          <ProgressBar value={plan.day / planLength} color={accent} />
         </View>
 
         <Card style={styles.workoutCard} border={pending ? C.borderStrong : undefined}>
