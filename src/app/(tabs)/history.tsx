@@ -58,10 +58,8 @@ export default function HistoryScreen() {
           <Card>
             <SectionLabel color={C.cyan}>How it works</SectionLabel>
             <Text style={styles.empty}>
-              When you finish a run — or just want a fresh start — use “Complete program” on the
-              Plan tab. It archives the run here (dates, weights, streak and completion) before
-              clearing your workout log, so history is never lost. Weigh-ins stay on the Weight
-              tab.
+              Use “Complete program” on the Plan tab to archive this run — dates, weights, streak
+              and completion. The workout log clears; weigh-ins stay.
             </Text>
           </Card>
         ) : null}

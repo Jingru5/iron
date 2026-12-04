@@ -1,29 +1,18 @@
-import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Card, SectionLabel } from '@/components/Card';
 import { NeonButton } from '@/components/NeonButton';
 import { useAuth } from '@/lib/auth';
 import { timeAgo } from '@/lib/date';
-import { getPlanDay, weekTag } from '@/lib/plan';
-import { todayState } from '@/lib/queue';
 import { supabaseConfigured } from '@/lib/supabase';
 import { syncNow } from '@/lib/sync';
 import { useStore } from '@/lib/store';
-import { useActiveSchedule } from '@/lib/useSchedule';
 import { C, F } from '@/lib/theme';
 
 export default function SettingsScreen() {
-  const events = useStore((s) => s.events);
   const outbox = useStore((s) => s.outbox);
   const meta = useStore((s) => s.meta);
   const { session, signOut } = useAuth();
-  const schedule = useActiveSchedule();
-  const planLength = schedule.days.length;
-
-  const { day } = useMemo(() => todayState(events, planLength), [events, planLength]);
-  const currentDay = day?.planDay ?? 1;
-  const currentPlan = getPlanDay(schedule, currentDay);
 
   const pendingOps = Object.keys(outbox).length;
   const syncLine = meta.syncing
@@ -87,20 +76,6 @@ export default function SettingsScreen() {
             </Text>
           </Card>
         ) : null}
-
-        {/* Plan shortcut */}
-        <Card>
-          <SectionLabel color={C.green}>Plan</SectionLabel>
-          <Text style={styles.planLine}>{schedule.name}</Text>
-          <Text style={styles.planSub}>
-            Day {currentDay} of {planLength} · Week {currentPlan.week} · {weekTag(currentPlan)}
-          </Text>
-          <Text style={styles.planSub}>Today: {currentPlan.title}</Text>
-          <Text style={styles.note}>
-            Open the Plan tab to choose Classic, Lean, Mass, Doubles, or a custom schedule,
-            edit day-by-day workouts, and complete or restart the current program.
-          </Text>
-        </Card>
 
         {/* About */}
         <Card>
